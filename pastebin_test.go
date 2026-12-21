@@ -114,3 +114,23 @@ func TestRequireToken(t *testing.T) {
 		t.Errorf("valid token rejected: %v", err)
 	}
 }
+
+func TestBuildGistAcceptsDotSlash(t *testing.T) {
+	chdirTemp(t)
+	if err := os.WriteFile("a.txt", []byte("A"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	g, err := buildGist([]string{"./a.txt"}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := g.Files["a.txt"]; !ok || *c.Content != "A" {
+		t.Errorf("unexpected files: %v", g.Files)
+	}
+}
+
+func TestBuildGistRejectsParentDir(t *testing.T) {
+	if _, err := buildGist([]string{"../a.txt"}, nil, false); err == nil {
+		t.Error("expected error for ../a.txt")
+	}
+}

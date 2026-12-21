@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/google/go-github/github"
@@ -24,7 +25,9 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 
 	if len(files) > 0 {
 		for _, f := range files {
-			if strings.ContainsRune(f, '/') {
+			// ./a.txt is fine, dir/a.txt is not (gists have no directories)
+			name := filepath.Clean(f)
+			if name != filepath.Base(name) {
 				return nil, errors.New("file must not be in a subdirectory")
 			}
 			bytes, err := os.ReadFile(f)
@@ -32,7 +35,7 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 				return nil, fmt.Errorf("error while reading %s: %w", f, err)
 			}
 			content := string(bytes)
-			gist.Files[github.GistFilename(f)] = github.GistFile{
+			gist.Files[github.GistFilename(name)] = github.GistFile{
 				Content: &content,
 			}
 		}
