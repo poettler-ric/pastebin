@@ -50,6 +50,14 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 	return gist, nil
 }
 
+// requireToken fails if no token is configured.
+func requireToken(token string) error {
+	if strings.TrimSpace(token) == "" {
+		return errors.New("no github token: use --token or set token in $HOME/.pastebin/pastebin.<ext>")
+	}
+	return nil
+}
+
 // readConfig reads the config file pastebin.* from dir. A missing file is fine,
 // an unreadable or invalid one is an error.
 func readConfig(v *viper.Viper, dir string) error {
@@ -73,6 +81,10 @@ func main() {
 	pflag.BoolP("public", "p", false, "create public gist")
 	pflag.Parse()
 	viper.BindPFlags(pflag.CommandLine)
+
+	if err := requireToken(viper.GetString("token")); err != nil {
+		log.Fatalln(err)
+	}
 
 	// create client
 	ctx := context.Background()

@@ -103,3 +103,14 @@ func TestReadConfigInvalidFile(t *testing.T) {
 		t.Error("expected error for invalid config")
 	}
 }
+
+func TestRequireToken(t *testing.T) {
+	for _, tok := range []string{"", "  "} {
+		if err := requireToken(tok); err == nil {
+			t.Errorf("token %q should be rejected", tok)
+		}
+	}
+	if err := requireToken("abc"); err != nil {
+		t.Errorf("valid token rejected: %v", err)
+	}
+}
