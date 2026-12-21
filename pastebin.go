@@ -66,16 +66,33 @@ func postGist(ctx context.Context, client *github.Client, req *github.CreateGist
 // requireToken fails if no token is configured.
 func requireToken(token string) error {
 	if strings.TrimSpace(token) == "" {
-		return errors.New("no github token: use --token or set token in $HOME/.pastebin/pastebin.<ext>")
+		return errors.New("no github token: use --token or set token in the config file (see README)")
 	}
 	return nil
 }
 
-// readConfig reads the config file pastebin.* from dir. A missing file is fine,
-// an unreadable or invalid one is an error.
-func readConfig(v *viper.Viper, dir string) error {
+// configDirs returns the directories searched for the config file, most
+// preferred first: the user config dir (e.g. $XDG_CONFIG_HOME/pastebin or
+// ~/.config/pastebin on linux) and the legacy ~/.pastebin.
+func configDirs() []string {
+	var dirs []string
+	if dir, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(dir, "pastebin"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".pastebin"))
+	}
+	return dirs
+}
+
+// readConfig reads the config file pastebin.* from the first of dirs which
+// contains one. No file at all is fine, an unreadable or invalid one is an
+// error.
+func readConfig(v *viper.Viper, dirs ...string) error {
 	v.SetConfigName("pastebin")
-	v.AddConfigPath(dir)
+	for _, dir := range dirs {
+		v.AddConfigPath(dir)
+	}
 	err := v.ReadInConfig()
 	var notFound viper.ConfigFileNotFoundError
 	if err != nil && !errors.As(err, &notFound) {
@@ -86,7 +103,7 @@ func readConfig(v *viper.Viper, dir string) error {
 
 func main() {
 	// read config
-	if err := readConfig(viper.GetViper(), "$HOME/.pastebin"); err != nil {
+	if err := readConfig(viper.GetViper(), configDirs()...); err != nil {
 		log.Fatalln(err)
 	}
 

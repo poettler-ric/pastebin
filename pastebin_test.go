@@ -208,3 +208,55 @@ func TestPostGistWithoutURL(t *testing.T) {
 		t.Error("expected error for missing url")
 	}
 }
+
+func writeConfig(t *testing.T, dir, content string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pastebin.toml"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReadConfigPrefersEarlierDirs(t *testing.T) {
+	root := t.TempDir()
+	preferred, legacy := filepath.Join(root, "new"), filepath.Join(root, "old")
+	writeConfig(t, preferred, "token = \"new\"\n")
+	writeConfig(t, legacy, "token = \"old\"\n")
+
+	v := viper.New()
+	if err := readConfig(v, preferred, legacy); err != nil {
+		t.Fatal(err)
+	}
+	if v.GetString("token") != "new" {
+		t.Errorf("token = %q, want the one of the first dir", v.GetString("token"))
+	}
+}
+
+func TestReadConfigFallsBackToLaterDirs(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "old")
+	writeConfig(t, legacy, "token = \"old\"\n")
+
+	v := viper.New()
+	if err := readConfig(v, filepath.Join(root, "new"), legacy); err != nil {
+		t.Fatal(err)
+	}
+	if v.GetString("token") != "old" {
+		t.Errorf("token = %q, want the legacy one", v.GetString("token"))
+	}
+}
+
+func TestConfigDirs(t *testing.T) {
+	cfg := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("HOME", home)
+
+	dirs := configDirs()
+	want := []string{filepath.Join(cfg, "pastebin"), filepath.Join(home, ".pastebin")}
+	if len(dirs) != 2 || dirs[0] != want[0] || dirs[1] != want[1] {
+		t.Errorf("got %v, want %v", dirs, want)
+	}
+}

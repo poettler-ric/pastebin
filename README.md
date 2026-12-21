@@ -14,14 +14,22 @@ Requires Go 1.26 or newer.
 ## Configuration
 
 The tool needs a GitHub api token with the `gist` scope. It can be given on the
-command line or in a config file `$HOME/.pastebin/pastebin.<ext>` (any format
+command line or in a config file `pastebin.<ext>` (any format
 supported by [viper](https://github.com/spf13/viper), e.g. toml, yaml or json):
 
 ```toml
-# ~/.pastebin/pastebin.toml
+# ~/.config/pastebin/pastebin.toml
 token = "ghp_..."
 public = false
 ```
+
+The file is searched in these directories, the first one containing a config
+wins:
+
+1. the user config directory: `$XDG_CONFIG_HOME/pastebin/` (usually
+   `~/.config/pastebin/` on linux, `~/Library/Application Support/pastebin/` on
+   macOS, `%AppData%\pastebin\` on windows)
+2. `~/.pastebin/` (legacy location, still supported)
 
 Command line flags take precedence over the config file.
 
