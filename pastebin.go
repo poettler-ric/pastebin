@@ -50,11 +50,24 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 	return gist, nil
 }
 
+// readConfig reads the config file pastebin.* from dir. A missing file is fine,
+// an unreadable or invalid one is an error.
+func readConfig(v *viper.Viper, dir string) error {
+	v.SetConfigName("pastebin")
+	v.AddConfigPath(dir)
+	err := v.ReadInConfig()
+	var notFound viper.ConfigFileNotFoundError
+	if err != nil && !errors.As(err, &notFound) {
+		return fmt.Errorf("error while reading config: %w", err)
+	}
+	return nil
+}
+
 func main() {
 	// read config
-	viper.SetConfigName("pastebin")
-	viper.AddConfigPath("$HOME/.pastebin")
-	viper.ReadInConfig()
+	if err := readConfig(viper.GetViper(), "$HOME/.pastebin"); err != nil {
+		log.Fatalln(err)
+	}
 
 	pflag.StringP("token", "t", "", "github api token to use")
 	pflag.BoolP("public", "p", false, "create public gist")

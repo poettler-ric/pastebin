@@ -1,7 +1,9 @@
 package main
 
 import (
+	"github.com/spf13/viper"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -68,5 +70,36 @@ func TestBuildGistMissingFile(t *testing.T) {
 	chdirTemp(t)
 	if _, err := buildGist([]string{"missing.txt"}, nil, false); err == nil {
 		t.Error("expected error for missing file")
+	}
+}
+
+func TestReadConfig(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "pastebin.toml"), []byte("token = \"abc\"\npublic = true\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	v := viper.New()
+	if err := readConfig(v, dir); err != nil {
+		t.Fatal(err)
+	}
+	if v.GetString("token") != "abc" || !v.GetBool("public") {
+		t.Errorf("config not read: %v", v.AllSettings())
+	}
+}
+
+func TestReadConfigMissingFileIsFine(t *testing.T) {
+	v := viper.New()
+	if err := readConfig(v, t.TempDir()); err != nil {
+		t.Errorf("missing config must not be an error: %v", err)
+	}
+}
+
+func TestReadConfigInvalidFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "pastebin.toml"), []byte("token = = broken"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := readConfig(viper.New(), dir); err == nil {
+		t.Error("expected error for invalid config")
 	}
 }
