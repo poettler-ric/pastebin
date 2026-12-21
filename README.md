@@ -9,6 +9,8 @@ the URL of the created gist.
 $ go install github.com/poettler-ric/pastebin@latest
 ```
 
+Requires Go 1.26 or newer.
+
 ## Configuration
 
 The tool needs a GitHub api token with the `gist` scope. It can be given on the

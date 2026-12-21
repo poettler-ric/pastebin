@@ -1,20 +1,17 @@
 module github.com/poettler-ric/pastebin
 
-go 1.23.0
-
-toolchain go1.24.5
+go 1.26.0
 
 require (
-	github.com/google/go-github v17.0.0+incompatible
+	github.com/google/go-github/v93 v93.0.0
 	github.com/spf13/pflag v1.0.7
 	github.com/spf13/viper v1.20.1
-	golang.org/x/oauth2 v0.30.0
 )
 
 require (
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.4.0 // indirect
-	github.com/google/go-querystring v1.1.0 // indirect
+	github.com/google/go-querystring v1.2.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/rogpeppe/go-internal v1.10.0 // indirect
 	github.com/sagikazarmark/locafero v0.10.0 // indirect

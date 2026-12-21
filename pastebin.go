@@ -10,18 +10,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/google/go-github/github"
+	"github.com/google/go-github/v93/github"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
-	"golang.org/x/oauth2"
 )
 
 // buildGist assembles a gist from the given files. If no files are given, the
 // content of stdin is used instead (as file "stdin").
-func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, error) {
-	gist := new(github.Gist)
-	gist.Files = make(map[github.GistFilename]github.GistFile)
-	gist.Public = &public
+func buildGist(files []string, stdin io.Reader, public bool) (*github.CreateGistRequest, error) {
+	gist := &github.CreateGistRequest{
+		Public: &public,
+		Files:  make(map[github.GistFilename]*github.CreateGistFile),
+	}
 
 	if len(files) > 0 {
 		for _, f := range files {
@@ -34,9 +34,8 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 			if err != nil {
 				return nil, fmt.Errorf("error while reading %s: %w", f, err)
 			}
-			content := string(bytes)
-			gist.Files[github.GistFilename(name)] = github.GistFile{
-				Content: &content,
+			gist.Files[github.GistFilename(name)] = &github.CreateGistFile{
+				Content: string(bytes),
 			}
 		}
 		return gist, nil
@@ -46,11 +45,22 @@ func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, erro
 	if err != nil {
 		return nil, fmt.Errorf("error while reading stdin: %w", err)
 	}
-	content := string(bytes)
-	gist.Files["stdin"] = github.GistFile{
-		Content: &content,
+	gist.Files["stdin"] = &github.CreateGistFile{
+		Content: string(bytes),
 	}
 	return gist, nil
+}
+
+// postGist creates the gist and returns the url of it.
+func postGist(ctx context.Context, client *github.Client, req *github.CreateGistRequest) (string, error) {
+	gist, _, err := client.Gists.Create(ctx, *req)
+	if err != nil {
+		return "", fmt.Errorf("error while creating gist: %w", err)
+	}
+	if gist.HTMLURL == nil {
+		return "", errors.New("error while creating gist: response contains no url")
+	}
+	return *gist.HTMLURL, nil
 }
 
 // requireToken fails if no token is configured.
@@ -91,11 +101,10 @@ func main() {
 
 	// create client
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(
-		&oauth2.Token{AccessToken: viper.GetString("token")},
-	)
-	tc := oauth2.NewClient(ctx, ts)
-	client := github.NewClient(tc)
+	client, err := github.NewClient(github.WithAuthToken(viper.GetString("token")))
+	if err != nil {
+		log.Fatalf("error while creating client: %v", err)
+	}
 
 	// create gist
 	gist, err := buildGist(pflag.Args(), os.Stdin, viper.GetBool("public"))
@@ -104,9 +113,9 @@ func main() {
 	}
 
 	// post gist
-	gist, _, err = client.Gists.Create(ctx, gist)
+	url, err := postGist(ctx, client, gist)
 	if err != nil {
-		log.Fatalf("error while creating gist: %v", err)
+		log.Fatalln(err)
 	}
-	fmt.Println(*gist.HTMLURL)
+	fmt.Println(url)
 }
