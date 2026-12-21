@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +14,41 @@ import (
 	"github.com/spf13/viper"
 	"golang.org/x/oauth2"
 )
+
+// buildGist assembles a gist from the given files. If no files are given, the
+// content of stdin is used instead (as file "stdin").
+func buildGist(files []string, stdin io.Reader, public bool) (*github.Gist, error) {
+	gist := new(github.Gist)
+	gist.Files = make(map[github.GistFilename]github.GistFile)
+	gist.Public = &public
+
+	if len(files) > 0 {
+		for _, f := range files {
+			if strings.ContainsRune(f, '/') {
+				return nil, errors.New("file must not be in a subdirectory")
+			}
+			bytes, err := os.ReadFile(f)
+			if err != nil {
+				return nil, fmt.Errorf("error while reading %s: %w", f, err)
+			}
+			content := string(bytes)
+			gist.Files[github.GistFilename(f)] = github.GistFile{
+				Content: &content,
+			}
+		}
+		return gist, nil
+	}
+
+	bytes, err := io.ReadAll(stdin)
+	if err != nil {
+		return nil, fmt.Errorf("error while reading stdin: %w", err)
+	}
+	content := string(bytes)
+	gist.Files["stdin"] = github.GistFile{
+		Content: &content,
+	}
+	return gist, nil
+}
 
 func main() {
 	// read config
@@ -34,42 +70,13 @@ func main() {
 	client := github.NewClient(tc)
 
 	// create gist
-	gist := new(github.Gist)
-	gist.Files = make(map[github.GistFilename]github.GistFile)
-	public := viper.GetBool("public")
-	gist.Public = &public
-
-	// fill gist
-	if files := pflag.Args(); len(files) > 0 {
-		// post files
-		for _, f := range files {
-			if strings.ContainsRune(f, '/') {
-				log.Fatalln("file must not be in a subdirectory")
-			}
-			bytes, err := os.ReadFile(f)
-			if err != nil {
-				log.Fatalf("error while reading %s: %v", f, err)
-			}
-			content := string(bytes)
-			gist.Files[github.GistFilename(f)] = github.GistFile{
-				Content: &content,
-			}
-		}
-	} else {
-		// post stdin
-		bytes, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			log.Fatalf("error while reading stdin: %v", err)
-		}
-
-		content := string(bytes)
-		gist.Files["stdin"] = github.GistFile{
-			Content: &content,
-		}
+	gist, err := buildGist(pflag.Args(), os.Stdin, viper.GetBool("public"))
+	if err != nil {
+		log.Fatalln(err)
 	}
 
 	// post gist
-	gist, _, err := client.Gists.Create(ctx, gist)
+	gist, _, err = client.Gists.Create(ctx, gist)
 	if err != nil {
 		log.Fatalf("error while creating gist: %v", err)
 	}
